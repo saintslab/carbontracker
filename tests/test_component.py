@@ -62,7 +62,7 @@ class TestComponent(unittest.TestCase):
         component = Component(name="cpu", pids=[], devices_by_pid=False, logger=MagicMock(err_critical=MagicMock()))
         component._handler = handler_mock
         component.collect_power_usage(epoch=1)
-        self.assertEqual(component.power_usages, [[], [0]])
+        self.assertEqual(component.power_usages, [[0]])
 
     def test_collect_power_usage_with_measurement(self):
         handler_mock = MagicMock(power_usage=MagicMock(return_value=[1000]))
@@ -91,7 +91,41 @@ class TestComponent(unittest.TestCase):
         component = Component(name="gpu", pids=[], devices_by_pid=False, logger=MagicMock(err_critical=MagicMock()))
         component._handler = handler_mock
         component.collect_power_usage(epoch=1)
-        self.assertEqual(component.power_usages, [[], [0]])
+        self.assertEqual(component.power_usages, [[0]])
+
+    def test_collect_power_usage_after_failed_epoch(self):
+        component = Component(name="gpu", pids=[], devices_by_pid=False, logger=MagicMock())
+        component._handler = MagicMock(
+            power_usage=MagicMock(side_effect=[
+                exceptions.GPUPowerUsageRetrievalError(),
+                exceptions.GPUPowerUsageRetrievalError(),
+                [200],
+            ])
+        )
+
+        component.collect_power_usage(epoch=1)
+        component.collect_power_usage(epoch=1)
+        component.collect_power_usage(epoch=2)
+
+        self.assertEqual(component.power_usages, [[0], [200]])
+        np.testing.assert_allclose(component.energy_usage([1, 2]), [0, 400 / 3600000])
+
+    def test_collect_power_usage_failure_preserves_measurement(self):
+        component = Component(name="cpu", pids=[], devices_by_pid=False, logger=MagicMock())
+        component._handler = MagicMock(
+            power_usage=MagicMock(side_effect=[
+                [100],
+                exceptions.IntelRaplPermissionError(file_names=["file1"]),
+                [200],
+            ])
+        )
+
+        component.collect_power_usage(epoch=1)
+        component.collect_power_usage(epoch=1)
+        component.collect_power_usage(epoch=2)
+
+        self.assertEqual(component.power_usages, [[100], [200]])
+        np.testing.assert_allclose(component.energy_usage([1, 2]), [100 / 3600000, 400 / 3600000])
 
     def test_energy_usage(self):
         component = Component(name="cpu", pids=[], devices_by_pid=False, logger=None)

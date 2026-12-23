@@ -165,16 +165,16 @@ class Component:
                 self.logger.err_critical(
                     "Could not read CPU/DRAM energy consumption due to lack of read-permissions.\n\tPlease run the following command(s): \n\t\t" + "\n\t\t".join(commands)
                     )
-            # Append zero measurement to avoid further errors.
-            self.power_usages.append([0])
+                # Append zero measurement to the current epoch.
+                self.power_usages[-1].append(0)
         except exceptions.GPUPowerUsageRetrievalError:
             if not self.power_usages[-1]:
                 self.logger.err_critical(
                     "GPU model does not support retrieval of power usages in NVML."
                     "\nSee issue: https://github.com/saintslab/carbontracker/issues/36"
                 )
-                # Append zero measurement to avoid further errors.
-                self.power_usages.append([0])
+                # Append zero measurement to the current epoch.
+                self.power_usages[-1].append(0)
 
     def energy_usage(self, epoch_times: List[int]) -> List[int]:
         """Returns energy (mWh) used by component per epoch."""
