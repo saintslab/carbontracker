@@ -91,8 +91,14 @@ class CarbonIntensityGB(IntensityFetcher):
         if not response.ok:
             self._raise_for_bad_response(response)
 
-        carbon_intensity = response.json()["data"][0]["intensity"]["forecast"]
-        return float(carbon_intensity)
+        data = response.json()["data"]
+        if not data:
+            raise exceptions.CarbonIntensityFetcherError(
+                "No national carbon intensity data returned."
+            )
+
+        carbon_intensities = [entry["intensity"]["forecast"] for entry in data]
+        return float(np.mean(carbon_intensities))
 
     def _time_from_to_str(self, time_dur):
         """Returns the current date in UTC (from) and time_dur seconds ahead."""
