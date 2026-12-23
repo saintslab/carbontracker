@@ -86,8 +86,11 @@ class TestCarbonIntensityGB(TestCase):
         mock_response.json.return_value = {
             "data": [
                 {
-                    "intensity": {"forecast": 250},
-                }
+                    "intensity": {"forecast": 200},
+                },
+                {
+                    "intensity": {"forecast": 300},
+                },
             ]
         }
         mock_get.return_value = mock_response
@@ -109,6 +112,31 @@ class TestCarbonIntensityGB(TestCase):
             f"https://api.carbonintensity.org.uk/intensity/{from_str}/{to_str}"
         )
         self.assertEqual(result, 250)
+
+    @mock.patch(
+        "carbontracker.emissions.intensity.fetchers.carbonintensitygb.requests.get"
+    )
+    def test_carbon_intensity_gb_national_without_time_dur(self, mock_get):
+        mock_get.return_value.ok = True
+        mock_get.return_value.json.return_value = {
+            "data": [{"intensity": {"forecast": 250}}]
+        }
+
+        g_location = mock.MagicMock(postal=None, country="GB")
+        intensity_fetch = self.fetcher.fetch_carbon_intensity(g_location)
+        self.assertEqual(intensity_fetch.carbon_intensity, 250)
+        self.assertFalse(intensity_fetch.is_prediction)
+        mock_get.assert_called_once_with("https://api.carbonintensity.org.uk/intensity")
+
+    @mock.patch(
+        "carbontracker.emissions.intensity.fetchers.carbonintensitygb.requests.get"
+    )
+    def test_carbon_intensity_gb_national_without_data(self, mock_get):
+        mock_get.return_value.ok = True
+        mock_get.return_value.json.return_value = {"data": []}
+
+        with self.assertRaises(exceptions.CarbonIntensityFetcherError):
+            self.fetcher._carbon_intensity_gb_national(time_dur=3600)
 
     @mock.patch(
         "carbontracker.emissions.intensity.fetchers.carbonintensitygb.requests.get"
