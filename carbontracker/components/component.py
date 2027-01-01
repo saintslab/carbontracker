@@ -177,8 +177,9 @@ class Component:
                 self.power_usages.append([0])
 
     def energy_usage(self, epoch_times: List[int]) -> List[int]:
-        """Returns energy (mWh) used by component per epoch."""
+        """Returns energy (kWh) used by component per epoch."""
         energy_usages = []
+        avg_power_usage = 0
         # We have to compute each epoch in a for loop since numpy cannot
         # handle lists of uneven length.
         for idx, (power, time) in enumerate(zip(self.power_usages, epoch_times)):
@@ -196,14 +197,10 @@ class Component:
                 energy_usage /= 3600000
             energy_usages.append(energy_usage)
 
-        # Ensure energy_usages and epoch_times have same length by
-        # copying latest measurement if it exists.
-        diff = len(epoch_times) - len(energy_usages)
-        if diff != 0:
-            for _ in range(0, diff):
-                # TODO: Warn that no measurements have been fetched.
-                latest_energy = energy_usages[-1] if energy_usages else 0
-                energy_usages.append(latest_energy)
+        # Carry forward power, not energy: trailing epochs can have
+        # different durations, even if the last measured epoch took 0 s.
+        for time in epoch_times[len(energy_usages):]:
+            energy_usages.append(np.multiply(avg_power_usage, time).sum() / 3600000)
 
         return energy_usages
 
