@@ -110,15 +110,29 @@ class TestComponent(unittest.TestCase):
         energy_usages = component.energy_usage(epoch_times)
         self.assertEqual(energy_usages, [0])
 
-    def test_energy_usage_with_power_from_later_epoch(self):
+    def test_energy_usage_with_trailing_epoch(self):
         component = Component(name="cpu", pids=[], devices_by_pid=False, logger=None)
         component.power_usages = [[1000], [2000], [3000]]
         epoch_times = [1, 2, 3, 4]
         energy_usages = component.energy_usage(epoch_times)
         self.assertEqual(
             energy_usages,
-            [0.0002777777777777778, 0.0011111111111111111, 0.0025, 0.0025],
+            [0.0002777777777777778, 0.0011111111111111111, 0.0025, 12000 / 3600000],
         )
+
+    def test_trailing_epochs_use_last_average_power_and_their_own_durations(self):
+        component = Component(name="cpu", pids=[], devices_by_pid=False, logger=None)
+        component.power_usages = [[100], [[10, 20], [30, 40]]]
+        # A zero-duration measured epoch still supplies 20 W + 30 W.
+        self.assertEqual(
+            component.energy_usage([1, 0, 10, 3]),
+            [100 / 3600000, 0, 500 / 3600000, 150 / 3600000],
+        )
+
+    def test_missing_epochs_without_any_samples_use_zero(self):
+        component = Component(name="cpu", pids=[], devices_by_pid=False, logger=None)
+        component.power_usages = []
+        self.assertEqual(component.energy_usage([1, 10]), [0, 0])
 
     def test_energy_usage_no_power(self):
         component = Component(name="cpu", pids=[], devices_by_pid=False, logger=None)
